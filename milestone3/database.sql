@@ -1,7 +1,7 @@
 -- 4.1.a create database
-CREATE DATABASE LocalDeliveryMarketplace_Team_105;
+CREATE DATABASE LocalDeliveryMarketplace_Team_105_Web;
 GO
-USE LocalDeliveryMarketplace_Team_105;
+USE LocalDeliveryMarketplace_Team_105_Web;
 GO
 
 -- 4.1.b createAllTables
@@ -2434,7 +2434,7 @@ GO
    Run this file once after EXEC createAllTables (all tables must be empty).
    ===================================================================================== */
 -- Replace XX with your team number, or select your database in the toolbar and delete this line.
-USE LocalDeliveryMarketplace_Team_105;
+USE LocalDeliveryMarketplace_Team_105_Web;
 GO
 SET NOCOUNT ON;
 GO

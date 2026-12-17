@@ -1329,6 +1329,54 @@ function CustomerBar({ profile }) {
   );
 }
 
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function HomeCards({ profile }) {
+  return (
+    <section className="home-cards">
+      <div className="greet-card">
+        <svg className="greet-route" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M -10 170 C 120 190, 160 80, 280 110 S 470 60, 620 20" />
+        </svg>
+        <div className="greet-food" aria-hidden="true">
+          <img src="/food/pizza.png" alt="" /><img src="/food/sushi.png" alt="" /><img src="/food/hamburger.png" alt="" />
+        </div>
+        <span className="greet-hello">{greeting()},</span>
+        <h1>{profile?.customer_name ?? ' '}</h1>
+        <p>Hungry? Your favourite places, delivered to your door.</p>
+        <div className="greet-address">
+          <span className="greet-pin">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" /></svg>
+          </span>
+          <div>
+            <span className="greet-small">Delivering to</span>
+            <strong>{profile?.active_address ?? 'Add a delivery address'}</strong>
+            {profile?.active_zone && <span className="greet-small">{profile.active_zone}</span>}
+          </div>
+          <Link to="/shop/account" className="greet-change">{profile?.active_address ? 'Change' : 'Add'}</Link>
+        </div>
+      </div>
+
+      <Link to="/shop/account" className="wallet-card">
+        <div className="wallet-top">
+          <span className="wallet-label">Wallet</span>
+          <span className="wallet-icon">
+            <svg viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1zM4 7l11-3v3M16 13.5h2" /></svg>
+          </span>
+        </div>
+        <div>
+          <span className="wallet-small">Balance</span>
+          <div className="wallet-amount"><small>EGP</small> {profile ? Number(profile.wallet_balance).toFixed(2) : '—'}</div>
+          <span className="wallet-small">Pay with it at checkout. Refunds from cancelled orders come back here.</span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
 async function addToCart(productId, quantity, notes, toast, onDone) {
   const cart = await api('/api/customer/cart');
   if (!cart.cart_id) {
@@ -1354,12 +1402,59 @@ function artFor(text = '') {
   return rule ? { file: rule[1], color: rule[2] } : { file: 'fork_and_knife_with_plate', color: '#ece8ff' };
 }
 
+// Food photos: Unsplash (free to use)
+const photoRules = [
+  [/margherita/i, '1772494047915-79042d21eb09'],
+  [/pepperoni/i, '1513104890138-7c749659a591'],
+  [/pizza/i, '1574071318508-1cdbab80d002'],
+  [/salmon|roll/i, '1579584425555-c3ce17fd4351'],
+  [/sushi|japan|bento/i, '1563612116625-3012372fccce'],
+  [/miso|soup/i, '1763470260582-894ae15f43bb'],
+  [/ice cream/i, '1534706936160-d5ee67737249'],
+  [/tiramisu/i, '1782458786741-eb404fea310a'],
+  [/pudding/i, '1777613112969-d7511ddfbe15'],
+  [/konafa|basbousa|nile sweets/i, '1791337442521-ef4e171442dc'],
+  [/sweet|dessert|cake|oriental/i, '1786174045066-72297be6e9f4'],
+  [/hawawshi/i, '1683731507344-740ea99b6b0f'],
+  [/sandwich/i, '1681072530653-db8fe2538631'],
+  [/mixed grill/i, '1750190624608-57ceddba8d69'],
+  [/grill|kebab|kofta|meat/i, '1555939594-58d7cb561ad1'],
+  [/feteer|pastry/i, '1521791697570-e1f13d0b81d0'],
+  [/koshary large|koshary small|main dish/i, '1775181180462-18b20da9340e'],
+  [/koshary|koshari|egyptian/i, '1779592639268-acee1edc1133'],
+  [/vitamin/i, '1707129785947-ddc627a8bab9'],
+  [/hygiene|sanit|soap|mask/i, '1586992953119-9d5d3ebf1da0'],
+  [/panadol|aspirin|pain/i, '1631549916768-4119b2e5f926'],
+  [/pharm|medic|pill|drug/i, '1607619056574-7b8d3ee536b2'],
+];
+function photoFor(text = '') {
+  const rule = photoRules.find(([pattern]) => pattern.test(text));
+  return rule ? rule[1] : null;
+}
+const photoUrl = (id, w, h) => `https://images.unsplash.com/photo-${id}?w=${w}&h=${h}&fit=crop&auto=format&q=70`;
+
+function Photo({ text, w = 600, h = 400, className, fallback = null, children }) {
+  const id = photoFor(text);
+  const [failed, setFailed] = useState(false);
+  if (!id || failed) return fallback;
+  return (
+    <div className={`photo ${className || ''}`}>
+      <img src={photoUrl(id, w, h)} alt="" loading="lazy" onError={() => setFailed(true)} />
+      {children}
+    </div>
+  );
+}
+
 function FoodArt({ text, letter, size = 'md' }) {
   const { file, color } = artFor(text);
-  const [failed, setFailed] = useState(false);
+  const photo = photoFor(text);
+  const [stage, setStage] = useState(photo ? 'photo' : 'art');
+  const px = { sm: 96, md: 160, lg: 240 }[size] || 160;
   return (
-    <span className={`food-art food-art-${size}`} style={{ '--art-bg': color }}>
-      {failed ? <b>{letter}</b> : <img src={`/food/${file}.png`} alt="" onError={() => setFailed(true)} />}
+    <span className={`food-art food-art-${size} ${stage === 'photo' ? 'has-photo' : ''}`} style={{ '--art-bg': color }}>
+      {stage === 'photo' && <img className="food-photo" src={photoUrl(photo, px, px)} alt="" onError={() => setStage('art')} />}
+      {stage === 'art' && <img src={`/food/${file}.png`} alt="" onError={() => setStage('letter')} />}
+      {stage === 'letter' && <b>{letter}</b>}
     </span>
   );
 }
@@ -1389,10 +1484,11 @@ function Heart({ on, onToggle, big }) {
 
 function BusinessCard({ b, isFav, onFav }) {
   const text = `${b.business_name} ${b.description || ''} ${b.business_type || ''}`;
+  const art = <img src={`/food/${artFor(text).file}.png`} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />;
   return (
     <Link to={`/shop/business/${b.business_id}`} className={`biz-card ${b.is_open_now === false ? 'closed' : ''}`}>
       <div className="biz-cover" style={{ '--art-bg': artFor(text).color }}>
-        <img src={`/food/${artFor(text).file}.png`} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <Photo text={text} w={720} h={360} className="biz-photo" fallback={art} />
         {b.is_open_now !== undefined && <span className="biz-badge"><Badge status={b.is_open_now ? 'Open' : 'Closed'} /></span>}
         {b.expected_delivery_time && <span className="biz-time">🛵 {b.expected_delivery_time} min</span>}
         {onFav && <span className="biz-heart"><Heart on={isFav} onToggle={onFav} /></span>}
@@ -1444,19 +1540,9 @@ function Explore({ searchMode = false }) {
 
   return (
     <>
-      <section className={`hero ${searchMode ? 'hero-search' : ''}`}>
-        {searchMode ? <h1>Search</h1> : (
-          <>
-            <div className="hero-text">
-              <h1>Hungry, {profile?.customer_name?.split(' ')[0] ?? 'friend'}?</h1>
-              <p className="muted">Your favourite places, delivered to your door.</p>
-              <CustomerBar profile={profile} />
-            </div>
-            <div className="hero-food" aria-hidden="true">
-              <img src="/food/pizza.png" alt="" /><img src="/food/sushi.png" alt="" /><img src="/food/hamburger.png" alt="" />
-            </div>
-          </>
-        )}
+      {!searchMode && <HomeCards profile={profile} />}
+      <section className={`hero ${searchMode ? 'hero-search' : 'hero-bar'}`}>
+        {searchMode && <h1>Search</h1>}
         <div className="search">
           <span className="search-icon">⌕</span>
           <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Search restaurants and pharmacies…" autoFocus={searchMode} />
@@ -1483,8 +1569,8 @@ function Explore({ searchMode = false }) {
           <h2 className="section-title">Browse by category</h2>
           <div className="category-grid">
             {shownCategories.map((c) => (
-              <button key={c} className="category-tile" style={{ '--art-bg': artFor(c).color }} onClick={() => pickCategory(c)}>
-                <img src={`/food/${artFor(c).file}.png`} alt="" />
+              <button key={c} className={`category-tile ${photoFor(c) ? 'with-photo' : ''}`} style={{ '--art-bg': artFor(c).color }} onClick={() => pickCategory(c)}>
+                <Photo text={c} w={420} h={280} className="tile-photo" fallback={<img src={`/food/${artFor(c).file}.png`} alt="" />} />
                 <span>{c}</span>
               </button>
             ))}
@@ -1499,7 +1585,8 @@ function Explore({ searchMode = false }) {
                 {deals.map((d) => (
                   <div className="deal" key={d.product_id}>
                     <span className="deal-tag">−{Math.round((Number(d.discount_amount) / Number(d.price)) * 100)}%</span>
-                    <FoodArt text={`${d.product_name} ${d.category}`} letter={d.product_name[0]} size="md" />
+                    <Photo text={`${d.product_name} ${d.category}`} w={440} h={280} className="deal-photo"
+                      fallback={<FoodArt text={`${d.product_name} ${d.category}`} letter={d.product_name[0]} size="md" />} />
                     <strong>{d.product_name}</strong>
                     <Link to={`/shop/business/${d.business_id}`} className="muted small">{d.business_name}</Link>
                     <div className="deal-price"><s className="muted small">{money(d.price)}</s> <strong className="accent-text">{money(d.final_price)}</strong></div>
@@ -1575,6 +1662,7 @@ function BusinessPage() {
 
   return (
     <>
+      <Photo text={`${b.business_name} ${b.description || ''}`} w={1600} h={500} className="hero-banner" />
       <section className="business-hero">
         <FoodArt text={`${b.business_name} ${b.description || ''}`} letter={b.business_name[0]} size="lg" />
         <div>
@@ -1611,10 +1699,15 @@ function BusinessPage() {
           <div className="product-grid">
             {products.map((p) => (
               <div className="product" key={p.product_id}>
-                <div className="product-top">
-                  <FoodArt text={`${p.product_name} ${category}`} letter={p.product_name[0]} size="sm" />
-                  <Heart on={isFav(p.product_id)} onToggle={() => toggle(p.product_id, 'Product')} />
-                </div>
+                <Photo text={`${p.product_name} ${category}`} w={560} h={320} className="product-photo"
+                  fallback={(
+                    <div className="product-top">
+                      <FoodArt text={`${p.product_name} ${category}`} letter={p.product_name[0]} size="sm" />
+                      <Heart on={isFav(p.product_id)} onToggle={() => toggle(p.product_id, 'Product')} />
+                    </div>
+                  )}>
+                  <span className="product-heart"><Heart on={isFav(p.product_id)} onToggle={() => toggle(p.product_id, 'Product')} /></span>
+                </Photo>
                 <strong>{p.product_name}</strong>
                 <p className="muted small">{p.description}</p>
                 <div className="product-bottom">
