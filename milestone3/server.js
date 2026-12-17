@@ -1,15 +1,46 @@
 require('dotenv').config();
 const express = require('express');
 const sql = require('mssql');
-const session = require('express-session');
+const crypto = require('crypto');
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json());
-app.use(session({
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false
-}));
+
+// Login is kept in a signed cookie, so it works on any number of servers.
+const SESSION_COOKIE = 'tayar_session';
+const SESSION_DAYS = 7;
+
+function sign(value) {
+    return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('base64url');
+}
+
+app.use((req, res, next) => {
+    req.session = {};
+    const raw = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(SESSION_COOKIE + '='));
+    if (raw) {
+        const [data, signature] = decodeURIComponent(raw.slice(SESSION_COOKIE.length + 1)).split('.');
+        const expected = data ? sign(data) : '';
+        if (signature && signature.length === expected.length &&
+            crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+            try { req.session = JSON.parse(Buffer.from(data, 'base64url').toString()); } catch { req.session = {}; }
+        }
+    }
+    next();
+});
+
+function cookieFlags(req) {
+    return '; Path=/; HttpOnly; SameSite=Lax' + (req.secure ? '; Secure' : '');
+}
+
+function saveSession(req, res) {
+    const data = Buffer.from(JSON.stringify(req.session)).toString('base64url');
+    res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${data}.${sign(data)}; Max-Age=${SESSION_DAYS * 86400}` + cookieFlags(req));
+}
+
+function clearSession(req, res) {
+    res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Max-Age=0` + cookieFlags(req));
+}
 
 const dbConfig = {
     server: process.env.DB_HOST,
@@ -17,7 +48,7 @@ const dbConfig = {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    options: { encrypt: false, trustServerCertificate: true },
+    options: { encrypt: process.env.DB_ENCRYPT === 'true', trustServerCertificate: true },
 };
 
 const poolPromise = sql.connect(dbConfig);
@@ -66,6 +97,7 @@ app.post('/api/login', async (req, res) => {
         .query('SELECT dbo.h_GetUserId(@username) AS id');
 
     req.session.user = { id: idResult.recordset[0].id, role };
+    saveSession(req, res);
     res.json({ ok: true, role });
 });
 
@@ -151,9 +183,8 @@ app.get('/api/me', (req, res) => {
 });
 
 app.post('/api/logout', (req, res) => {
-    req.session.destroy(() => {
-        res.json({ ok: true });
-    });
+    clearSession(req, res);
+    res.json({ ok: true });
 });
 
 function requireRole(role) {
@@ -1112,4 +1143,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ ok: false, message: 'Something went wrong on our side. Please try again.' });
 });
 
-app.listen(4000, () => console.log('Server running on http://localhost:4000'));
+if (require.main === module) {
+    app.listen(4000, () => console.log('Server running on http://localhost:4000'));
+}
+
+module.exports = app;
